@@ -1,0 +1,40 @@
+NVIDIA Magnum IO
+Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES.
+
+This repository is primarily licensed under the Apache License, Version 2.0.
+Unless otherwise indicated, source files are licensed under Apache-2.0. See LICENSE.
+
+Exceptions:
+
+- gds/samples/vectorAdd.cu
+  Copyright (c) 2022 NVIDIA CORPORATION.
+  Licensed under the BSD 3-Clause License.
+  See gds/samples/vectorAdd.cu and gds/samples/LICENSE-vectorAdd.
+
+- gds/benchmarks/pytorch/deepCam-inference/
+  Copyright (c) 2018 Pyjcsx, 2021 NVIDIA CORPORATION & AFFILIATES.
+  Licensed under the MIT License.
+  See gds/benchmarks/pytorch/deepCam-inference/LICENSE.
+
+- gds-diag/skills/ (excluding gds-diag/skills/gds-diag/scripts/)
+  Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
+  Licensed under the Creative Commons Attribution 4.0 International License
+  (CC-BY-4.0) AND the Apache License, Version 2.0.
+  Scripts under gds-diag/skills/gds-diag/scripts/ are Apache-2.0 only.
+  See gds-diag/NOTICE and gds-diag/LICENSE-CC-BY-4.0.
+
+Third-party notices are retained in the applicable files and directories.
+
+External Components (Git Submodules):
+
+This repository references the following components as Git submodules. Each
+remains under its own license, maintained in its own upstream repository, and
+is not part of this repository's own licensing.
+
+- gds/readers/zarr/kvikio
+  Source: https://github.com/rapidsai/kvikio
+  License: Apache License 2.0
+
+- gds/readers/cucim-gds/cucim
+  Source: https://github.com/rapidsai/cucim
+  License: Apache License 2.0

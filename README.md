@@ -12,8 +12,9 @@ It pertains to data movement, access, and management. As described in
 it covers network IO, storage IO, compute in the network, and IO management.
 
 We welcome you to browse the growing body of code here, and to submit your
-own contributions as PRs. Signing the license is one of the steps of making
-a PR. Over time, a subset of the code here will be functionally validated,
+own contributions as PRs. Please see [CONTRIBUTING.md](CONTRIBUTING.md) for
+the contribution guidelines, including the Developer Certificate of Origin
+(DCO) sign-off required on each commit (`git commit -s`). Over time, a subset of the code here will be functionally validated,
 and a subset may be performance evaluated. Not all of the code will be
 accepted into the mainline, but PRs will still be visible to other
 developers as an inspiration.
@@ -46,3 +47,12 @@ desktop, workstation, or in the cloud.
 
 Sample code and readers for GPUDirect Storage -
 <https://developer.nvidia.com/gpudirect-storage>
+
+## Git Submodules
+
+This repository includes the following Git submodules:
+
+| Path | Source | License |
+|---|---|---|
+| `gds/readers/zarr/kvikio` | <https://github.com/rapidsai/kvikio> | Apache License 2.0 |
+| `gds/readers/cucim-gds/cucim` | <https://github.com/rapidsai/cucim> | Apache License 2.0 |

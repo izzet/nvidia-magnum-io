@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 from cucim.clara.filesystem import CuFileDriver
 import cucim.clara.filesystem as fs
 import os

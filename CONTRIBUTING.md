@@ -40,6 +40,18 @@ Try to follow the existing formats of files you modify.
 * Clarity over brevity.
 * Less than 80 columns whenever reasonable.
 
+### License Exceptions: Contributions Not Accepted
+
+The following paths are not licensed under Apache-2.0. The DCO sign-off process
+described below is scoped to the Apache-2.0 portions of this repository, so
+**external contributions to these paths are not accepted:**
+
+- `gds/benchmarks/pytorch/deepCam-inference/`: MIT License (see its own `LICENSE`
+  file), as it is adapted from a third-party MIT-licensed project.
+- `gds/samples/vectorAdd.cu`: BSD-3-Clause License (see
+  `gds/samples/LICENSE-vectorAdd`), as it is copied from NVIDIA's public CUDA
+  Samples repository.
+
 ## Sign your work
 
 The sign-off is a simple line at the end of the explanation for the patch.

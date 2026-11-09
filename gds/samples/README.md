@@ -6,6 +6,15 @@ In this directory, you will find sample programs which demonstrate usage of NVID
 
 <strong>Note:</strong> The sample tests expect the data files to exist and be at least 128 MiB in size. The data files should have read/write permissions in GDS enabled mounts. Cleanup is handled using `goto` statements for simplicity. For idiomatic C++ resource management using RAII, refer to our C++ cuFile bindings.
 
+## License
+
+This directory is licensed under the Apache License, Version 2.0 (see the repository's root
+`LICENSE` file), with one exception: `vectorAdd.cu` is adapted from NVIDIA's public
+[CUDA Samples repository](https://github.com/NVIDIA/cuda-samples/blob/master/cpp/0_Introduction/vectorAdd/vectorAdd.cu)
+and remains under its original BSD-3-Clause license. See [`LICENSE-vectorAdd`](LICENSE-vectorAdd)
+for the full text. External contributions to `vectorAdd.cu` are not accepted (see
+[CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
 ## Tags
 
 The `main` branch is backwards compatible with older cuFile versions. See tags below for new features:
