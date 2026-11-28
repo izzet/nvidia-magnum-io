@@ -315,8 +315,10 @@ def diagnose(obs: RuntimeObservation, routes: PlatformRoutes) -> Dict[str, List[
             why="There is not enough evidence to tell whether reads went directly to GPU "
                 "memory." + (" The PCI P2PDMA route is active and it bypasses the "
                              "nvidia-fs counters." if p2pdma_unseen else ""),
-            mitigation="Rerun with --kernel-trace as root, and enable nvidia-fs read "
-                       f"statistics:\n  echo 1 | sudo tee {NVFS_RW_STATS}"))
+            mitigation=("Rerun with --kernel-trace as root (sudo -E keeps the environment)."
+                        if obs.nvfs_stats_enabled else
+                        "Rerun with --kernel-trace as root, and enable nvidia-fs read "
+                        f"statistics:\n  echo 1 | sudo tee {NVFS_RW_STATS}")))
     elif device_read and route_text:
         sections[SECTION_DIAGNOSIS].append(CheckResult(
             check="Host-staged reads despite an active direct route", mode=GDSMode.COMPAT,

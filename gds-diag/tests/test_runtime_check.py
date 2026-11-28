@@ -111,6 +111,9 @@ class DiagnosisTests(unittest.TestCase):
         result = _diag(sections)
         self.assertEqual(result.status, Status.INFO)
         self.assertIn("bypasses the nvidia-fs counters", result.why)
+        # Statistics are already on, so the only next step is the kernel trace.
+        self.assertIn("--kernel-trace", result.mitigation)
+        self.assertNotIn("rw_stats_enabled", result.mitigation)
 
     def test_no_evidence_is_inconclusive(self):
         sections = runtime.diagnose(
