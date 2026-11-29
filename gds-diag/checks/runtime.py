@@ -19,7 +19,10 @@ Evidence, from cheapest to most specific:
   kernel functions  optional (--kernel-trace, root): ftrace function-profile
                     call counts over the run. pci_p2pdma_map_segment marks a
                     scatter-gather segment mapped to P2P (GPU BAR) memory, the
-                    direct path on the P2PDMA route; nvfs_get_p2p_dma_mapping
+                    direct path on the P2PDMA route; kernels from 6.17 map
+                    block I/O with the DMA iterator API and no longer have
+                    that function, and __pci_p2pdma_update_state marks the
+                    same event there; nvfs_get_p2p_dma_mapping
                     marks the same on the nvidia-fs route; filemap_read marks
                     buffered reads through the page cache. System-wide.
 
@@ -40,10 +43,15 @@ NVFS_RW_STATS = "/sys/module/nvidia_fs/parameters/rw_stats_enabled"
 TRACEFS_CANDIDATES = ("/sys/kernel/tracing", "/sys/kernel/debug/tracing")
 
 P2PDMA_FN = "pci_p2pdma_map_segment"
+# Kernels 6.17+ (block-layer DMA iterator API) map P2P memory through
+# __pci_p2pdma_update_state, once per mapped request, and have no
+# pci_p2pdma_map_segment. Markers in order of preference; the first one the
+# running kernel traces is used, so a kernel that has both is not counted twice.
+P2PDMA_FNS = (P2PDMA_FN, "__pci_p2pdma_update_state")
 NVFS_P2P_FN = "nvfs_get_p2p_dma_mapping"
 PAGE_CACHE_FN = "filemap_read"
 DIRECT_IO_FN = "iomap_dio_rw"
-TRACE_FUNCTIONS = (P2PDMA_FN, NVFS_P2P_FN, PAGE_CACHE_FN, DIRECT_IO_FN)
+TRACE_FUNCTIONS = P2PDMA_FNS + (NVFS_P2P_FN, PAGE_CACHE_FN, DIRECT_IO_FN)
 
 SECTION_WORKLOAD = "Workload"
 SECTION_OBSERVED = "Observed Data Path"
@@ -202,6 +210,14 @@ class RuntimeObservation:
     kernel_trace_note: Optional[str] = None  # why kernel_counts is None
 
 
+def p2pdma_marker(kernel_counts: Optional[Dict[str, int]]) -> Optional[str]:
+    """The P2PDMA marker function that was traced in this run, or None when the
+    running kernel has none of them (the P2PDMA route is then unobservable)."""
+    if kernel_counts is None:
+        return None
+    return next((fn for fn in P2PDMA_FNS if fn in kernel_counts), None)
+
+
 def _routes_text(routes: PlatformRoutes) -> str:
     active = []
     if routes.native:
@@ -234,7 +250,8 @@ def diagnose(obs: RuntimeObservation, routes: PlatformRoutes) -> Dict[str, List[
 
     # --- observed data path ---------------------------------------------------
     kc = obs.kernel_counts
-    p2pdma_maps = kc.get(P2PDMA_FN) if kc is not None else None
+    p2p_fn = p2pdma_marker(kc)
+    p2pdma_maps = kc.get(p2p_fn) if p2p_fn is not None else None
     nvfs_maps = kc.get(NVFS_P2P_FN) if kc is not None else None
     page_cache = kc.get(PAGE_CACHE_FN) if kc is not None else None
     direct_io = kc.get(DIRECT_IO_FN) if kc is not None else None
@@ -255,14 +272,20 @@ def diagnose(obs: RuntimeObservation, routes: PlatformRoutes) -> Dict[str, List[
             mitigation=f"Enable them for the next run:\n  echo 1 | sudo tee {NVFS_RW_STATS}"))
 
     if kc is not None:
-        if P2PDMA_FN in kc:
+        if p2p_fn is not None:
             sections[SECTION_OBSERVED].append(CheckResult(
                 check="PCI P2PDMA mappings", mode=GDSMode.P2PDMA,
                 status=Status.INFO,
                 why=(f"{p2pdma_maps} scatter-gather segments were mapped to GPU memory by "
                      "the kernel P2PDMA path." if p2pdma_maps else
                      "No segment was mapped to GPU memory by the kernel P2PDMA path."),
-                evidence=f"{P2PDMA_FN}: {p2pdma_maps} calls (system-wide)"))
+                evidence=f"{p2p_fn}: {p2pdma_maps} calls (system-wide)"))
+        else:
+            sections[SECTION_OBSERVED].append(CheckResult(
+                check="PCI P2PDMA mappings", mode=GDSMode.P2PDMA, status=Status.INFO,
+                why="This kernel has none of the functions runtime-check uses to count "
+                    "P2PDMA mappings, so reads on the PCI P2PDMA route cannot be seen.",
+                evidence="not in available_filter_functions: " + ", ".join(P2PDMA_FNS)))
         if NVFS_P2P_FN in kc:
             sections[SECTION_OBSERVED].append(CheckResult(
                 check="nvidia-fs P2P mappings", mode=GDSMode.NATIVE,
@@ -294,7 +317,7 @@ def diagnose(obs: RuntimeObservation, routes: PlatformRoutes) -> Dict[str, List[
     direct = bool(obs.nvfs_reads) or bool(p2pdma_maps) or bool(nvfs_maps)
     device_read = (obs.device_read_mib or 0) > 0
     route_text = _routes_text(routes)
-    p2pdma_unseen = routes.p2pdma and kc is None
+    p2pdma_unseen = bool(routes.p2pdma) and (kc is None or p2p_fn is None)
     no_evidence = obs.nvfs_reads is None and kc is None
 
     if direct:
@@ -310,15 +333,23 @@ def diagnose(obs: RuntimeObservation, routes: PlatformRoutes) -> Dict[str, List[
                 "may still have taken the host path; this check counts the run as a whole.",
             mitigation=None))
     elif no_evidence or p2pdma_unseen:
+        no_marker = kc is not None and p2p_fn is None
+        if no_marker:
+            mitigation = ("This kernel lacks the P2PDMA marker functions ("
+                          + ", ".join(P2PDMA_FNS) + "); compare the device read rate "
+                          "with a known direct run, or trace the run with a per-operation "
+                          "tracer.")
+        elif obs.nvfs_stats_enabled:
+            mitigation = "Rerun with --kernel-trace as root (sudo -E keeps the environment)."
+        else:
+            mitigation = ("Rerun with --kernel-trace as root, and enable nvidia-fs read "
+                          f"statistics:\n  echo 1 | sudo tee {NVFS_RW_STATS}")
         sections[SECTION_DIAGNOSIS].append(CheckResult(
             check="Direct GDS in this run", mode=GDSMode.COMPAT, status=Status.INFO,
             why="There is not enough evidence to tell whether reads went directly to GPU "
                 "memory." + (" The PCI P2PDMA route is active and it bypasses the "
                              "nvidia-fs counters." if p2pdma_unseen else ""),
-            mitigation=("Rerun with --kernel-trace as root (sudo -E keeps the environment)."
-                        if obs.nvfs_stats_enabled else
-                        "Rerun with --kernel-trace as root, and enable nvidia-fs read "
-                        f"statistics:\n  echo 1 | sudo tee {NVFS_RW_STATS}")))
+            mitigation=mitigation))
     elif device_read and route_text:
         sections[SECTION_DIAGNOSIS].append(CheckResult(
             check="Host-staged reads despite an active direct route", mode=GDSMode.COMPAT,

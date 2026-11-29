@@ -33,8 +33,9 @@ Evidence collected around the run:
   - nvidia-fs read counter delta (/proc/driver/nvidia-fs/stats; needs
     rw_stats_enabled=1). Blind to the PCI P2PDMA route.
   - Reads from the block device backing --path (/sys/class/block/<dev>/stat).
-  - With --kernel-trace (root): ftrace call counts of pci_p2pdma_map_segment,
-    nvfs_get_p2p_dma_mapping, filemap_read and iomap_dio_rw.
+  - With --kernel-trace (root): ftrace call counts of pci_p2pdma_map_segment
+    (or __pci_p2pdma_update_state on kernels 6.17+), nvfs_get_p2p_dma_mapping,
+    filemap_read and iomap_dio_rw.
 
 Platform context: the direct routes gdscheck -p reports as active for the
 filesystem of --path.
