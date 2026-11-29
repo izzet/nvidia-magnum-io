@@ -85,6 +85,33 @@ class DiagnosisTests(unittest.TestCase):
         self.assertEqual(_diag(sections).status, Status.PASS)
         self.assertIn("PCI P2PDMA", _diag(sections).why)
 
+    def test_p2pdma_mappings_on_dma_iterator_kernels_are_direct(self):
+        # Kernel 6.17+: no pci_p2pdma_map_segment; __pci_p2pdma_update_state once per request.
+        sections = runtime.diagnose(
+            _obs(nvfs_stats_enabled=True, nvfs_reads=0, nvfs_read_mib=0, device_read_mib=1024.0,
+                 kernel_counts={"__pci_p2pdma_update_state": 1024, runtime.PAGE_CACHE_FN: 57,
+                                runtime.DIRECT_IO_FN: 1024}),
+            PlatformRoutes(native=True, p2pdma=True))
+        self.assertEqual(_diag(sections).status, Status.PASS)
+        observed = [r for r in sections[runtime.SECTION_OBSERVED] if r.check == "PCI P2PDMA mappings"]
+        self.assertIn("__pci_p2pdma_update_state: 1024", observed[0].evidence)
+
+    def test_p2pdma_marker_prefers_first_function(self):
+        self.assertEqual(runtime.p2pdma_marker({runtime.P2PDMA_FN: 5, "__pci_p2pdma_update_state": 5}),
+                         runtime.P2PDMA_FN)
+        self.assertIsNone(runtime.p2pdma_marker({runtime.PAGE_CACHE_FN: 3}))
+        self.assertIsNone(runtime.p2pdma_marker(None))
+
+    def test_kernel_without_p2pdma_markers_is_inconclusive_not_host_staged(self):
+        # A traced run on a kernel with none of the marker functions must not be called host-staged.
+        sections = runtime.diagnose(
+            _obs(nvfs_stats_enabled=True, nvfs_reads=0, nvfs_read_mib=0, device_read_mib=1024.0,
+                 kernel_counts={runtime.PAGE_CACHE_FN: 57, runtime.DIRECT_IO_FN: 1024}),
+            PlatformRoutes(native=True, p2pdma=True))
+        result = _diag(sections)
+        self.assertEqual(result.status, Status.INFO)
+        self.assertIn("marker functions", result.mitigation)
+
     def test_host_staged_with_active_route_points_at_application(self):
         # HDF5 chunk cache on: cuFile is called, but every read is staged through host memory.
         sections = runtime.diagnose(

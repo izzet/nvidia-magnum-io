@@ -861,7 +861,7 @@ Evidence:
 |---|---|---|
 | `/proc/driver/nvidia-fs/stats` `Reads n=` delta | reads served by the nvidia-fs route | needs `rw_stats_enabled=1`; reads 0 on the PCI P2PDMA route |
 | `/sys/class/block/<dev>/stat` sectors-read delta | bytes read from the device backing `--path` | system-wide for that device |
-| `--kernel-trace` (root): ftrace call counts | `pci_p2pdma_map_segment` (P2PDMA direct), `nvfs_get_p2p_dma_mapping` (nvidia-fs direct), `filemap_read` (page cache), `iomap_dio_rw` (direct I/O) | system-wide; the profiler's filter and switch are restored afterwards |
+| `--kernel-trace` (root): ftrace call counts | `pci_p2pdma_map_segment`, or `__pci_p2pdma_update_state` on kernels 6.17+ that map block I/O with the DMA iterator API (P2PDMA direct; a kernel with neither makes the P2PDMA route inconclusive, not host-staged), `nvfs_get_p2p_dma_mapping` (nvidia-fs direct), `filemap_read` (page cache), `iomap_dio_rw` (direct I/O) | system-wide; the profiler's filter and switch are restored afterwards |
 
 Platform context comes from the `DRIVER CONFIGURATION` line `gdscheck -p`
 prints for the filesystem of `--path`, using the existing token helpers. Older
