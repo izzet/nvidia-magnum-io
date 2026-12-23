@@ -855,37 +855,70 @@ The other subcommands report whether a host *can* use GDS. `runtime-check`
 reports whether one run of a workload *did*: it runs the command and brackets
 it with counters.
 
-Evidence:
+Evidence (every counter is system-wide):
 
 | Source | What it shows | Notes |
 |---|---|---|
-| `/proc/driver/nvidia-fs/stats` `Reads n=` delta | reads served by the nvidia-fs route | needs `rw_stats_enabled=1`; reads 0 on the PCI P2PDMA route |
-| `/sys/class/block/<dev>/stat` sectors-read delta | bytes read from the device backing `--path` | system-wide for that device |
-| `--kernel-trace` (root): ftrace call counts | `pci_p2pdma_map_segment`, or `__pci_p2pdma_update_state` on kernels 6.17+ that map block I/O with the DMA iterator API (P2PDMA direct; a kernel with neither makes the P2PDMA route inconclusive, not host-staged), `nvfs_get_p2p_dma_mapping` (nvidia-fs direct), `filemap_read` (page cache), `iomap_dio_rw` (direct I/O) | system-wide; the profiler's filter and switch are restored afterwards |
+| `/proc/driver/nvidia-fs/stats`, `Reads ... ok=` delta | reads completed on the nvidia-fs route | needs `rw_stats_enabled=1`; stays 0 on the PCI P2PDMA route |
+| `/sys/class/block/<dev>/stat`, sectors-read delta | bytes read from the device backing `--path` | local block devices only |
+| `--kernel-trace` (root): ftrace call counts | see below | reads and writes, except `filemap_read` |
+
+Functions counted by `--kernel-trace`:
+
+| Function | Meaning |
+|---|---|
+| `pci_p2pdma_map_segment` (Linux 6.0 to 6.15), `__pci_p2pdma_update_state` (6.16 and later) | peer-to-peer memory mapped for DMA: the PCI P2PDMA route |
+| `nvfs_get_p2p_dma_mapping` | GPU memory mapped for DMA: the nvidia-fs route |
+| `filemap_read` | buffered read through the page cache |
+| `iomap_dio_rw` | direct I/O |
+
+The two P2PDMA functions are called at different granularities, so only zero
+versus non-zero is compared. Which one to use is decided by what the running
+kernel can trace, not by its version, because distributions backport. A kernel
+older than 6.0 or built without `CONFIG_PCI_P2PDMA` has neither.
+
+The ftrace function profiler is one global facility. `runtime-check` does not
+start it if it is already on. Afterwards it switches it off and restores
+`set_ftrace_filter`, also when the workload fails or `runtime-check` receives
+SIGINT, SIGTERM or SIGHUP. Only SIGKILL leaves it on; to switch it off, write 0
+to `/sys/kernel/tracing/function_profile_enabled` and empty
+`set_ftrace_filter`.
 
 Platform context comes from the `DRIVER CONFIGURATION` line `gdscheck -p`
-prints for the filesystem of `--path`, using the existing token helpers. Older
+prints for the filesystem of `--path`, using the existing token helpers and the
+same line `mount-check` uses (NVMe-oF and RAID0 have their own). Older
 `gdscheck` builds print P2PDMA on a separate `<route> P2PDMA` line; both forms
-are read.
+are read. The line describes a driver, not a device, so ext4/XFS on
+device-mapper, on RAID other than RAID0, or not on NVMe is treated as having no
+direct route.
 
-Diagnosis (`checks/runtime.py::diagnose`, a pure function):
+Diagnosis (`checks/runtime.py::diagnose`, a pure function), first match wins:
 
-- direct reads observed: PASS
-- no direct reads, device reads observed, a direct route active: WARN; the data
-  went through host memory although the platform supports the direct path, so
-  the cause is the application or an I/O library (for example HDF5's raw-data
-  chunk cache)
-- no direct reads, device reads observed, no direct route active: WARN; points
-  to `mount-check`
-- P2PDMA route active and no `--kernel-trace`, or no counters at all: INFO,
-  inconclusive
-- no device reads: INFO
+1. nvidia-fs completed reads, or a direct route mapped memory while the device
+   was read from: PASS
+2. less than 1 MiB read from the device: INFO; cached data, a write-only run, or
+   the wrong `--path`
+3. a route that is active or may be active could not be observed (P2PDMA without
+   `--kernel-trace`, nvidia-fs without statistics, or C2C, which none of the
+   counters can see), or no local block device backs the path: INFO,
+   inconclusive
+4. a direct route is active: WARN; the data went through host memory although
+   the platform offers a direct path, which points to the application or an I/O
+   library (for example HDF5's raw-data chunk cache)
+5. no direct route is active, or the routes are unknown: WARN; points to
+   `mount-check`
 
-The verdict covers the run as a whole. Per-operation attribution, for runs
-that mix direct and host-staged reads, needs a tracer.
+The verdict covers the run as a whole. Attributing individual reads, for runs
+that mix direct and host-staged reads, needs a per-operation trace.
 
 With `--json`, the workload's stdout goes to stderr so stdout carries only the
-report. When run under `sudo`, the workload runs as the invoking user.
+report. When run under `sudo`, the workload runs as the invoking user with that
+user's groups. The exit status is 1 if the workload fails or cannot be started;
+host-staged reads are a WARN and leave it at 0.
+
+`all` does not run `runtime-check`, because it needs a workload.
+
+---
 
 ## Deferred subcommands
 
@@ -923,6 +956,7 @@ commands:
     post-install
     config-audit
     mount-check <path>
+    runtime-check --path <path> -- <command> [args...]
 ```
 
 - `--json` — machine-readable JSON output (every subcommand)

@@ -43,6 +43,9 @@ python3 gds-diag.py mount-check /mnt/nvme0
 # Run a workload and report the data path its reads took
 python3 gds-diag.py runtime-check --path /mnt/nvme0 -- ./my_app /mnt/nvme0/data.h5
 
+# The same with kernel function counts, required to see the PCI P2PDMA route
+sudo -E python3 gds-diag.py runtime-check --kernel-trace --path /mnt/nvme0 -- ./my_app /mnt/nvme0/data.h5
+
 # Check host readiness before CUDA/GDS is installed
 python3 gds-diag.py pre-install
 
