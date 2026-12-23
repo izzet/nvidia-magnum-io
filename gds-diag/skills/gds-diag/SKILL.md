@@ -60,6 +60,11 @@ Common routes:
   `python3 gds-diag.py post-install -v`
 - Path-specific compat-mode or storage-route diagnosis:
   `python3 gds-diag.py mount-check PATH -v`
+- Whether one run of a workload used direct GDS, when the path itself passes
+  `mount-check`:
+  `python3 gds-diag.py runtime-check --path PATH -- COMMAND`
+  This executes the operator's command, so confirm it first. Add
+  `--kernel-trace` (root) to see the PCI P2PDMA route.
 - Effective cuFile configuration audit from `gdscheck -p`, with file fallback
   and `CUFILE_*` environment overlays:
   `python3 gds-diag.py config-audit --profile PROFILE`

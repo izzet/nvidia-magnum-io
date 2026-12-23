@@ -47,6 +47,7 @@ python3 gds-diag.py support-matrix --live
 python3 gds-diag.py pre-install
 python3 gds-diag.py post-install -v
 python3 gds-diag.py mount-check /path/to/mount -v
+python3 gds-diag.py runtime-check --path /path/to/mount -- ./my_app
 python3 gds-diag.py config-audit --profile local-nvme
 python3 gds-diag.py config-audit --config ./cufile.json --ignore-env -v
 ```
@@ -175,6 +176,10 @@ passed" from "nvidia-fs/nvfs route is active." If `gdscheck -p` has the driver
 line but no `nvfs`/native token, report the native route as WARN/Not active and
 recommend MLNX_OFED or DOCA/DOCA-OFED GDS storage-stack patches with links. If
 P2PDMA/C2C is active instead, make the inactive nvfs route informational.
+
+`runtime-check` runs a workload and reports the path its reads took. It must
+report INFO, not a cause, whenever a route that may have been used was not
+observable, and it must leave ftrace as it found it however the run ends.
 
 `config-audit` validates effective cuFile configuration plus `CUFILE_*`
 environment overrides by default. With no `--config`, it should prefer the

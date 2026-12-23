@@ -13,6 +13,7 @@ logic here small; the Python subcommands own the actual checks.
 | "Was CUDA/GDS installed correctly?" | `python3 gds-diag.py post-install -v` |
 | "Why is this mount/path in compat mode?" | `python3 gds-diag.py mount-check PATH -v` |
 | "Can this specific path use direct GDS?" | `python3 gds-diag.py mount-check PATH -v` |
+| "Did my application actually use GDS?" | `python3 gds-diag.py runtime-check --path PATH -- COMMAND` |
 | "What filesystems/routes are supported?" | `python3 gds-diag.py support-matrix` |
 | "What does this installed system report live?" | `python3 gds-diag.py support-matrix --live` |
 | "Is this active cufile config sane?" | `python3 gds-diag.py config-audit --profile PROFILE` |
